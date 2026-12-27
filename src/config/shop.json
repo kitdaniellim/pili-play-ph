@@ -1,0 +1,23 @@
+{
+  "name": "Pili Play PH",
+  "tagline": "Little hands. Big ideas.",
+  "slogan": "Pili na sa Pili Play PH.",
+  "phone": "0961 125 5913",
+  "email": "piliplayph@gmail.com",
+  "address": "N.S. Cabahug Street, Sudlon, Maguikay, Mandaue City 6014",
+  "city": "Mandaue City",
+  "facebookUrl": "https://www.facebook.com/profile.php?id=61596446412951",
+  "instagramUrl": "https://www.instagram.com/piliplayph/",
+  "messengerUrl": "https://m.me/61596446412951",
+  "timeZone": "Asia/Manila",
+  "orderPrefix": "PP",
+  "pickupCutoffHour": 20,
+  "deliveryCutoffHour": 21,
+  "claimWithinDays": 3,
+  "payWithinMinutes": 30,
+  "payments": [
+    { "id": "cash", "name": "Cash at pick-up", "online": false },
+    { "id": "maribank", "name": "MariBank", "online": true },
+    { "id": "bank", "name": "Bank transfer", "online": true }
+  ]
+}
