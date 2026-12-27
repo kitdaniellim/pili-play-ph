@@ -7,10 +7,10 @@ import { createOrder, saveOrder } from '../lib/orders'
 import { go } from '../lib/router'
 import { dayOptions, fieldError, normalisePhone, paymentOptions, validate } from '../lib/rules'
 import type { OrderDraft } from '../lib/types'
-import { Pic, Stepper } from './bits'
+import { BasketLines } from './BasketLines'
+import { PageTitle } from './bits'
 
 const DRAFT = 'pili.draft'
-export const LAST_BASKET = 'pili.last-basket'
 const blank: OrderDraft = { name: '', phone: '', fulfilment: 'pickup', day: '', address: '', payment: '', note: '' }
 
 function loadDraft(): OrderDraft {
@@ -28,19 +28,34 @@ function loadDraft(): OrderDraft {
   }
 }
 
+export function saveDraft(draft: OrderDraft) {
+  try { sessionStorage.setItem(DRAFT, JSON.stringify(draft)) } catch { /* private mode */ }
+}
+
+/** Runs after the current press ends, so an error line can't push the button away from under a finger. */
+let pressing = false
+addEventListener('pointerdown', () => { pressing = true }, true)
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { pressing = false }, true)
+function afterPress(run: () => void) {
+  if (pressing) addEventListener('pointerup', () => setTimeout(run), { once: true })
+  else setTimeout(run)
+}
+
 type Errors = Partial<Record<keyof OrderDraft, string>>
 
 export function OrderPage() {
-  const { lines, total, setQty, replace } = useBasket()
+  const { lines, total, replace } = useBasket()
   const [draft, setDraft] = useState(loadDraft)
   const [errors, setErrors] = useState<Errors>({})
   const [now, setNow] = useState(() => new Date())
   const form = useRef<HTMLFormElement>(null)
+  const latest = useRef(draft)
+  latest.current = draft
 
   useEffect(() => { document.title = `Order form: ${shop.name}`; return () => { document.title = `${shop.name}: learning toys and puzzles in ${shop.city}` } }, [])
   // Keeps "Today" honest when the page is still open at closing time.
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t) }, [])
-  useEffect(() => { try { sessionStorage.setItem(DRAFT, JSON.stringify(draft)) } catch { /* private mode */ } }, [draft])
+  useEffect(() => saveDraft(draft), [draft])
 
   const days = dayOptions(draft.fulfilment, now)
   const payments = paymentOptions(draft.fulfilment, draft.day, now)
@@ -54,9 +69,13 @@ export function OrderPage() {
     // Fix errors as they are typed away, but only raise new ones on leaving a field or sending.
     setErrors((e) => Object.fromEntries(Object.entries(e).flatMap(([k]) => { const m = fieldError(k as keyof OrderDraft, next, now); return m ? [[k, m]] : [] })))
   }
+  // Leaving a field empty is not a mistake yet; Send points those out.
   const check = (field: keyof OrderDraft) => {
-    const message = fieldError(field, draft, now)
-    setErrors((e) => { const { [field]: _, ...rest } = e; return message ? { ...rest, [field]: message } : rest })
+    if (!draft[field].trim()) return
+    afterPress(() => {
+      const message = fieldError(field, latest.current, new Date())
+      setErrors((e) => { const { [field]: _, ...rest } = e; return message ? { ...rest, [field]: message } : rest })
+    })
   }
 
   const send = (e: FormEvent) => {
@@ -72,19 +91,18 @@ export function OrderPage() {
       el?.closest('.field')?.scrollIntoView({ block: 'center' })
       return
     }
-    const order = createOrder(draft, lines.map(({ productId, name, variant, qty, price }) => ({ productId, name, variant, qty, price })), at)
+    const order = createOrder(draft, lines.map(({ productId, variantId, name, variant, qty, price }) => ({ productId, variantId, name, variant, qty, price })), at)
     const text = orderMessage(order)
     // Copy and open inside the tap itself, or browsers block both.
     navigator.clipboard?.writeText(text).catch(() => {})
     window.open(messengerLink(text), '_blank', 'noopener')
-    try { sessionStorage.setItem(LAST_BASKET, JSON.stringify(lines.map(({ productId, variantId, qty }) => ({ productId, variantId, qty })))) } catch { /* private mode */ }
     void saveOrder(order).then(() => { replace([]); go(`#/order/${order.id}`) })
   }
 
   if (lines.length === 0)
     return (
       <main className="order empty-order">
-        <h1>Order form</h1>
+        <PageTitle key="empty">Order form</PageTitle>
         <p>Your basket is empty. Add a toy and the form will fill in the rest.</p>
         <a className="button" href="#shop">Shop toys</a>
       </main>
@@ -101,20 +119,9 @@ export function OrderPage() {
 
   return (
     <main className="order">
-      <h1>Order form</h1>
+      <PageTitle key="form">Order form</PageTitle>
       <section className="order-summary" aria-label="Your toys">
-        <ul className="lines">
-          {lines.map((l) => (
-            <li key={l.key}>
-              <Pic photo={{ src: l.photo.src, alt: '' }} sizes="90px" />
-              <div>
-                <p className="line-name">{l.name}{l.variant && <span>{l.variant}</span>}</p>
-                <Stepper qty={l.qty} label={[l.name, l.variant].filter(Boolean).join(', ')} onChange={(q) => setQty(l.productId, l.variantId, q)} />
-              </div>
-              <p className="price">{peso(l.price * l.qty)}</p>
-            </li>
-          ))}
-        </ul>
+        <BasketLines />
         <p className="total"><span>Items</span><b>{peso(total)}</b></p>
         {draft.fulfilment === 'delivery' && <p className="total fee"><span>Delivery fee</span><span>Quoted in chat</span></p>}
       </section>

@@ -5,7 +5,7 @@ import { messengerLink } from '../lib/message'
 import { peso } from '../lib/money'
 import { transition } from '../lib/router'
 import type { CategoryId, Product } from '../lib/types'
-import { Pic, Stepper } from './bits'
+import { AddOrStep, Pic } from './bits'
 
 type Filter = CategoryId | 'all'
 const tabs: { id: Filter; name: string }[] = [{ id: 'all', name: 'All' }, ...categories]
@@ -83,10 +83,8 @@ function Card({ toy, wide }: { toy: Product; wide: boolean }) {
           <a className="button small quiet" href={messengerLink(`Hi! How much is the ${toy.name}?`)} target="_blank" rel="noreferrer">Ask<span className="sr"> about {toy.name}, opens Messenger</span></a>
         ) : toy.variants ? (
           <a className="button small quiet" href={`#/toy/${toy.id}`}>{toy.variants.length} {toy.variantLabel?.toLowerCase()}s<span className="sr"> of {toy.name}</span></a>
-        ) : qty > 0 ? (
-          <Stepper qty={qty} label={toy.name} onChange={(q) => setQty(toy.id, undefined, q)} />
         ) : (
-          <button type="button" className="button small" onClick={() => setQty(toy.id, undefined, 1)}>Add<span className="sr"> {toy.name} to basket</span></button>
+          <AddOrStep qty={qty} label={toy.name} onChange={(q) => setQty(toy.id, undefined, q)}>Add<span className="sr"> {toy.name} to basket</span></AddOrStep>
         )}
       </div>
     </li>

@@ -4,7 +4,7 @@ import { messengerLink } from '../lib/message'
 import { peso } from '../lib/money'
 import { closeToy } from '../lib/router'
 import type { Photo, Product } from '../lib/types'
-import { Pic, Stepper } from './bits'
+import { AddOrStep, Pic } from './bits'
 
 export function ToySheet({ toy }: { toy: Product }) {
   const { qtyOf, setQty } = useBasket()
@@ -12,8 +12,8 @@ export function ToySheet({ toy }: { toy: Product }) {
   const [variantId, setVariantId] = useState(toy.variants?.[0]?.id)
   const variant = toy.variants?.find((v) => v.id === variantId)
   const photos = toy.photos
-  // Open on the same photo the card showed, so it can grow into place.
-  const [photo, setPhoto] = useState<Photo>(photos[0]!)
+  // With designs to choose from, show the one that would be added.
+  const [photo, setPhoto] = useState<Photo>(variant?.photo ?? photos[0]!)
   const qty = qtyOf(toy.id, variant?.id)
 
   useLayoutEffect(() => {
@@ -30,6 +30,7 @@ export function ToySheet({ toy }: { toy: Product }) {
       onCancel={(e) => { e.preventDefault(); closeToy() }}
       onClick={(e) => { if (e.target === e.currentTarget) closeToy() }}
     >
+      <button type="button" className="close" onClick={closeToy}>Close</button>
       <div className="sheet-body">
         <div className="sheet-photos">
           <div className="sheet-photo">
@@ -72,17 +73,14 @@ export function ToySheet({ toy }: { toy: Product }) {
           <div className="sheet-buy">
             {toy.price === null ? (
               <a className="button" href={messengerLink(`Hi! How much is the ${toy.name}?`)} target="_blank" rel="noreferrer">Ask on Messenger</a>
-            ) : qty > 0 ? (
-              <>
-                <Stepper qty={qty} label={toy.name} onChange={(q) => setQty(toy.id, variant?.id, q)} />
-                <a className="button" href="#/order">Order form</a>
-              </>
             ) : (
-              <button type="button" className="button" onClick={() => setQty(toy.id, variant?.id, 1)}>Add to basket</button>
+              <>
+                <AddOrStep key={variant?.id} qty={qty} label={[toy.name, variant?.name].filter(Boolean).join(', ')} onChange={(q) => setQty(toy.id, variant?.id, q)}>Add to basket</AddOrStep>
+                {qty > 0 && <a className="button" href="#/order">Order form</a>}
+              </>
             )}
           </div>
         </div>
-        <button type="button" className="close" onClick={closeToy}>Close</button>
       </div>
     </dialog>
   )

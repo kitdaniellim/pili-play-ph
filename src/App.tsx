@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { findProduct } from './config/products'
-import { useRoute } from './lib/router'
+import { startScroll, useRoute } from './lib/router'
 import { BasketDrawer } from './ui/BasketDrawer'
 import { Footer } from './ui/Footer'
 import { Header } from './ui/Header'
@@ -15,13 +15,10 @@ import { ToySheet } from './ui/ToySheet'
 export function App() {
   const route = useRoute()
   const [basketOpen, setBasketOpen] = useState(false)
-  const section = route.page === 'home' ? route.section : undefined
   const toy = route.page === 'toy' ? findProduct(route.id) : undefined
 
   useEffect(() => setBasketOpen(false), [route])
-  useEffect(() => {
-    if (section) document.getElementById(section)?.scrollIntoView()
-  }, [section])
+  useEffect(startScroll, [])
 
   return (
     <>

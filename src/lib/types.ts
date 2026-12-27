@@ -35,7 +35,7 @@ export interface OrderDraft {
   note: string
 }
 
-export interface OrderLine { productId: string; name: string; variant?: string; qty: number; price: number }
+export interface OrderLine { productId: string; variantId?: string; name: string; variant?: string; qty: number; price: number }
 
 export interface Order extends Omit<OrderDraft, 'payment'> {
   id: string

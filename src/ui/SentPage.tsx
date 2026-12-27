@@ -5,8 +5,9 @@ import { emailLink, messengerLink, orderMessage } from '../lib/message'
 import { getOrder } from '../lib/orders'
 import { go } from '../lib/router'
 import { clock } from '../lib/rules'
-import type { BasketLine, Order } from '../lib/types'
-import { LAST_BASKET } from './OrderPage'
+import type { Order } from '../lib/types'
+import { PageTitle } from './bits'
+import { saveDraft } from './OrderPage'
 
 export function SentPage({ id }: { id: string }) {
   const { lines, replace } = useBasket()
@@ -19,7 +20,7 @@ export function SentPage({ id }: { id: string }) {
   if (order === null)
     return (
       <main className="order empty-order">
-        <h1>Order not found</h1>
+        <PageTitle>Order not found</PageTitle>
         <p>An order page only opens in the tab that made it. If you already sent the order, message the shop with its number.</p>
         <a className="button" href="#shop">Shop toys</a>
       </main>
@@ -27,17 +28,19 @@ export function SentPage({ id }: { id: string }) {
 
   const text = orderMessage(order)
   const change = () => {
-    try {
-      const saved: unknown = JSON.parse(sessionStorage.getItem(LAST_BASKET) ?? '[]')
-      if (lines.length === 0 && Array.isArray(saved)) replace(saved as BasketLine[])
-    } catch { /* nothing to restore */ }
+    // This order's toys and details come back; anything added since stays in the basket too.
+    const mine = order.lines.map(({ productId, variantId, qty }) => ({ productId, variantId, qty }))
+    const since = lines.filter((l) => !mine.some((m) => m.productId === l.productId && m.variantId === l.variantId))
+    replace([...mine, ...since.map(({ productId, variantId, qty }) => ({ productId, variantId, qty }))])
+    const { name, phone, fulfilment, day, address, payment, note } = order
+    saveDraft({ name, phone, fulfilment, day, address, payment, note })
     go('#/order')
   }
 
   return (
     <main className="order sent">
       <div>
-        <h1>Press send in Messenger</h1>
+        <PageTitle>Press send in Messenger</PageTitle>
         <p>Your order should be typed in the chat already. If the box is empty, copy it here and paste it there.</p>
         <div className="sent-actions">
           <a className="button" href={messengerLink(text)} target="_blank" rel="noreferrer">Open Messenger</a>

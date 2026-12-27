@@ -55,7 +55,9 @@ button { cursor: pointer; }
 .price.big { font-size: 1.75rem; }
 
 /* Header */
-.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: clamp(1rem, 3vw, 2.25rem); padding: 0.6rem var(--edge); background: var(--cream); }
+/* Fixed, not sticky: returning focus to a button in a sticky bar scrolls the page. */
+#root { padding-top: 4rem; }
+.top { position: fixed; inset: 0 0 auto; height: 4rem; z-index: 10; display: flex; align-items: center; gap: clamp(1rem, 3vw, 2.25rem); padding: 0.6rem var(--edge); background: var(--cream); }
 .logo { display: flex; align-items: center; gap: 0.55rem; margin-right: auto; }
 .logo .wordmark { width: 104px; }
 .top nav { display: flex; gap: clamp(1rem, 2.4vw, 2rem); }
@@ -95,6 +97,7 @@ button { cursor: pointer; }
 .tabs { position: relative; display: flex; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button { position: relative; flex: none; min-height: 2.75rem; padding: 0 1.05rem; border: 0; background: none; font-weight: 600; }
+.tabs button:focus-visible { outline-offset: -3px; }
 .tabs .pill { position: absolute; inset: 0 var(--r, 0) 0 var(--l, 0); border-radius: 12px; background: var(--yellow); }
 .tabs[data-dir='right'] .pill { transition: right 0.22s var(--out), left 0.42s var(--out); }
 .tabs[data-dir='left'] .pill { transition: left 0.22s var(--out), right 0.42s var(--out); }
@@ -114,6 +117,8 @@ button { cursor: pointer; }
 .card-text .price { grid-column: 1; font-weight: 600; }
 .card-text > :last-child { grid-column: 2; grid-row: 1 / span 2; }
 
+.add .button { min-height: 2.75rem; padding: 0.35rem 1.1rem; font-size: 1rem; border-radius: 12px; }
+.sheet-buy .add .button { min-height: 3.25rem; padding: 0.5rem 1.6rem; font-size: 1.125rem; border-radius: 14px; }
 .stepper { display: inline-flex; align-items: center; height: 2.75rem; border-radius: 12px; background: var(--yellow); font: 700 1.0625rem/1 var(--display); }
 .stepper button { width: 2.6rem; height: 100%; border: 0; background: none; font-size: 1.35rem; line-height: 1; }
 .stepper button:active { transform: scale(0.86); }
@@ -138,7 +143,7 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .includes { margin-top: 0.4rem; columns: 2; column-gap: 1.5rem; }
 .includes li { break-inside: avoid; padding: 0.18rem 0; line-height: 1.35; }
 .age { margin-top: 1rem; color: var(--soft); }
-.sheet .close { position: absolute; top: 0.6rem; right: 1rem; }
+.sheet > .close { position: sticky; top: 0.6rem; z-index: 2; display: block; height: 2.75rem; margin: 0.6rem 0.6rem -3.35rem auto; padding: 0 0.9rem; border-radius: 12px; background: var(--cream); }
 .sheet-buy { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.5rem; }
 .sheet-buy .stepper { height: 3.25rem; }
 .variants { margin-top: 1.25rem; }
@@ -157,7 +162,7 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .drawer[open] { translate: 0 0; transition: translate 0.34s var(--out), overlay 0.34s allow-discrete, display 0.34s allow-discrete; }
 @starting-style { .drawer[open] { translate: 100% 0; } }
 .drawer-body { display: flex; flex-direction: column; min-height: 100%; padding: 1rem 1.25rem 1.25rem; }
-.drawer-head { display: flex; align-items: center; justify-content: space-between; }
+.drawer-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; background: var(--cream); }
 .drawer-head h2 { font-size: 2rem; }
 .drawer-foot { position: sticky; bottom: 0; margin-top: auto; padding: 1rem 0 0.25rem; background: var(--cream); }
 .drawer-foot .button { width: 100%; margin-top: 0.85rem; }
@@ -201,6 +206,7 @@ address a { text-underline-offset: 4px; }
 
 /* Order form */
 .order { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.5rem clamp(2rem, 6vw, 6rem); align-items: start; padding: clamp(1.5rem, 4vw, 3.5rem) var(--edge) 6rem; min-height: 70vh; align-content: start; }
+h1:focus { outline: none; }
 .order h1 { grid-column: 1 / -1; font-size: clamp(2.75rem, 6vw, 4.5rem); font-weight: 900; }
 .order form { grid-column: 1; grid-row: 2; display: grid; gap: 1.6rem; }
 .order-summary { grid-column: 2; grid-row: 2; position: sticky; top: 5.5rem; }
@@ -249,15 +255,22 @@ input:focus-visible, textarea:focus-visible { outline: 3px solid var(--teal); ou
   .card:not(.wide) .card-text > :last-child { align-self: end; }
   .card-text h3 { font-size: 1.0625rem; }
   .sheet { width: 100vw; height: 100dvh; max-height: none; margin: 0; border-radius: 0; }
-  .sheet-body { grid-template-columns: minmax(0, 1fr); padding: 0 0 1rem; gap: 1rem; }
+  .sheet-body { display: flex; flex-direction: column; padding: 0; gap: 0; }
+  .sheet-photos, .sheet-text { display: contents; }
+  .sheet-text > * { order: 3; margin-inline: 1.125rem; }
+  .sheet-text > h2 { order: 1; margin-top: 1rem; }
+  .sheet-text > .price.big { order: 1; margin: 0.4rem 1.125rem 0; }
+  .variants { order: 2; }
+  .sheet-text > .price + p { margin-top: 1rem; }
   .sheet-photo { border-radius: 0; }
   .thumbs { display: flex; overflow-x: auto; padding: 0.4rem 1.125rem; margin: 0.25rem 0 0; }
   .thumbs button { flex: 0 0 60px; }
-  .sheet-text, .variants { padding: 0 1.125rem; }
+  .variants { padding: 0 1.125rem; }
   .variants { margin-top: 1rem; }
-  .sheet .close { top: 0.6rem; right: 0.6rem; padding: 0 0.9rem; border-radius: 12px; background: var(--cream); }
-  .sheet-buy { position: sticky; bottom: 0; margin: 1.25rem -1.125rem -1rem; padding: 0.85rem 1.125rem; background: var(--cream); box-shadow: 0 -1px 0 var(--line); }
-  .sheet-buy .button { flex: 1; }
+  .sheet-text > .sheet-buy { position: sticky; bottom: 0; margin: auto 0 0; padding: 0.85rem 1.125rem; background: var(--cream); box-shadow: 0 -1px 0 var(--line); }
+  .age { padding-bottom: 1.25rem; }
+  .sheet-buy > .button, .sheet-buy > .add:only-child, .sheet-buy > .add:only-child .button { flex: 1; }
+  .sheet-buy > .add { display: flex; }
   .story, .how, .order { grid-template-columns: minmax(0, 1fr); }
   .story img { margin: -2.5rem 0 0; }
   .story div { padding: 0 0 3rem; }

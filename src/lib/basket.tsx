@@ -5,7 +5,7 @@ import type { BasketLine, OrderLine, Photo } from './types'
 const KEY = 'pili.basket'
 const MAX = 20
 
-export interface FullLine extends OrderLine { key: string; variantId?: string; photo: Photo }
+export interface FullLine extends OrderLine { key: string; photo: Photo }
 
 interface Basket {
   lines: FullLine[]
