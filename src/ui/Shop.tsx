@@ -1,20 +1,23 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { categories, products, wideTiles } from '../config/products'
+import { categories, pricesVary, products } from '../config/products'
+import shop from '../config/shop.json'
 import { useBasket } from '../lib/basket'
+import { flyToBasket } from '../lib/fly'
 import { messengerLink } from '../lib/message'
 import { peso } from '../lib/money'
 import { transition } from '../lib/router'
 import type { CategoryId, Product } from '../lib/types'
-import { AddOrStep, Pic } from './bits'
+import { AddOrStep, Price, Tile } from './bits'
 
-type Filter = CategoryId | 'all'
-const tabs: { id: Filter; name: string }[] = [{ id: 'all', name: 'All' }, ...categories]
+type Filter = CategoryId | 'all' | 'budget'
+const tabs: { id: Filter; name: string }[] = [{ id: 'all', name: 'All' }, { id: 'budget', name: `Under ${peso(shop.giftBudget)}` }, ...categories]
+const fits = (p: Product, f: Filter) => f === 'all' || (f === 'budget' ? p.price !== null && p.price < shop.giftBudget : p.category === f)
 
 export function Shop() {
   const [filter, setFilter] = useState<Filter>('all')
   const bar = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLUListElement>(null)
-  const shown = products.filter((p) => filter === 'all' || p.category === filter)
+  const shown = products.filter((p) => fits(p, filter))
 
   // The pill's front edge leads and its back edge catches up, so it reads as one thing sliding.
   useLayoutEffect(() => {
@@ -25,7 +28,10 @@ export function Shop() {
       const left = on.offsetLeft
       // Measured from the visible box, so it goes negative for tabs scrolled out of view.
       const right = el.clientWidth - left - on.offsetWidth
-      el.dataset.dir = left > parseFloat(el.style.getPropertyValue('--l') || '0') ? 'right' : 'left'
+      const before = el.style.getPropertyValue('--l')
+      // No slide the first time: until then the chosen tab colours itself.
+      if (before) el.dataset.dir = left > parseFloat(before) ? 'right' : 'left'
+      el.dataset.ready = ''
       el.style.setProperty('--l', `${left}px`)
       el.style.setProperty('--r', `${right}px`)
     }
@@ -58,7 +64,7 @@ export function Shop() {
         <p className="sr" role="status">{shown.length} toys</p>
       </div>
       <ul className="grid" ref={grid}>
-        {shown.map((p) => <Card key={p.id} toy={p} wide={filter === 'all' && wideTiles.has(p.id)} />)}
+        {shown.map((p) => <Card key={p.id} toy={p} wide={filter === 'all' && !!p.wide} />)}
       </ul>
     </section>
   )
@@ -66,25 +72,26 @@ export function Shop() {
 
 function Card({ toy, wide }: { toy: Product; wide: boolean }) {
   const { qtyOf, setQty } = useBasket()
-  const qty = qtyOf(toy.id)
-  const front = toy.photos[0]!
-  const back = toy.photos[1] ?? toy.variants?.[1]?.photo
-  const sizes = wide ? '(min-width: 900px) 800px, 100vw' : '(min-width: 900px) 400px, 50vw'
+  const card = useRef<HTMLLIElement>(null)
+  const change = (qty: number) => {
+    if (qty > qtyOf(toy.id)) flyToBasket(card.current?.querySelector('.tile'))
+    setQty(toy.id, undefined, qty)
+  }
   return (
-    <li className={wide ? 'card wide' : 'card'} style={{ '--vt': `card-${toy.id}` } as React.CSSProperties}>
-      <a className="card-photo" href={`#/toy/${toy.id}`} tabIndex={-1} aria-hidden="true">
-        <Pic photo={front} sizes={sizes} data-card-photo={toy.id} />
-        {back && <Pic className="second" photo={back} sizes={sizes} />}
+    <li ref={card} className={wide ? 'card wide' : 'card'} style={{ '--vt': `card-${toy.id}` } as React.CSSProperties}>
+      <a className="card-art" href={`#/toy/${toy.id}`} tabIndex={-1} aria-hidden="true">
+        <Tile art={(wide && toy.wide) || toy.tile} sizes={wide ? '(min-width: 900px) 600px, 100vw' : '(min-width: 900px) 430px, 50vw'} data-card-photo={toy.id} className={toy.round ? 'round' : ''} />
       </a>
       <div className="card-text">
         <h3><a href={`#/toy/${toy.id}`}>{toy.name}</a></h3>
-        <p className="price">{toy.price === null ? 'Ask for price' : peso(toy.price)}</p>
+        <p className="facts">{toy.facts}</p>
+        <p className="price">{toy.price === null ? 'Ask for price' : <>{pricesVary(toy) && 'From '}<Price of={toy.price} /></>}{toy.age && <span>Ages {toy.age.replace(' and up', '+')}</span>}</p>
         {toy.price === null ? (
-          <a className="button small quiet" href={messengerLink(`Hi! How much is the ${toy.name}?`)} target="_blank" rel="noreferrer">Ask<span className="sr"> about {toy.name}, opens Messenger</span></a>
+          <a className="button small quiet" href={messengerLink(`Hi! What’s the price of ${toy.name}?`)} target="_blank" rel="noreferrer">Ask<span className="sr"> about {toy.name}, opens Messenger</span></a>
         ) : toy.variants ? (
-          <a className="button small quiet" href={`#/toy/${toy.id}`}>{toy.variants.length} {toy.variantLabel?.toLowerCase()}s<span className="sr"> of {toy.name}</span></a>
+          <a className="button small quiet" href={`#/toy/${toy.id}`}>Choose {toy.variantLabel?.toLowerCase()}<span className="sr"> of {toy.name}</span></a>
         ) : (
-          <AddOrStep qty={qty} label={toy.name} onChange={(q) => setQty(toy.id, undefined, q)}>Add<span className="sr"> {toy.name} to basket</span></AddOrStep>
+          <AddOrStep qty={qtyOf(toy.id)} label={toy.name} onChange={change}>Add<span className="sr"> {toy.name} to basket</span></AddOrStep>
         )}
       </div>
     </li>

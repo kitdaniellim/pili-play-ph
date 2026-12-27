@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useBasket, type FullLine } from '../lib/basket'
-import { peso } from '../lib/money'
-import { Pic, Stepper } from './bits'
+import { Price, Stepper, Tile } from './bits'
 
 /** The basket's rows with Undo, used in the drawer and beside the order form. */
 export function BasketLines() {
@@ -33,12 +32,12 @@ export function BasketLines() {
         <ul className="lines">
           {lines.map((l) => (
             <li key={l.key} data-line={l.key}>
-              <Pic photo={{ src: l.photo.src, alt: '' }} sizes="90px" />
+              <Tile art={l.tile} sizes="100px" />
               <div>
-                <p className="line-name">{l.name}{l.variant && <span>{l.variant}</span>}</p>
+                <p className="line-name"><a href={`#/toy/${l.productId}`}>{l.name}</a>{l.variant && <span>{l.variant}</span>}</p>
                 <Stepper qty={l.qty} label={[l.name, l.variant].filter(Boolean).join(', ')} onChange={(q) => change(l, q)} />
               </div>
-              <p className="price">{peso(l.price * l.qty)}</p>
+              <p className="price"><Price of={l.price * l.qty} /></p>
             </li>
           ))}
         </ul>

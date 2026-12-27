@@ -58,7 +58,9 @@ export function paymentOptions(
   day: string,
   now: Date = new Date(),
 ): { id: PaymentId; name: string; disabled: boolean; reason?: string }[] {
-  const cashAllowed = fulfilment === 'pickup' && (day === '' || day === shopNow(now).day)
+  const today = shopNow(now)
+  // With no day chosen yet, cash is on offer only while today can still be picked.
+  const cashAllowed = fulfilment === 'pickup' && (day === '' ? today.hour < shop.pickupCutoffHour : day === today.day)
   return shop.payments.map((p) => {
     const option = { id: p.id as PaymentId, name: p.name }
     return p.online || cashAllowed

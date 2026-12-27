@@ -8,6 +8,7 @@ export function orderMessage(order: Order): string {
   const payment = shop.payments.find((p) => p.id === order.payment)?.name ?? order.payment
   return [
     `ORDER ${order.id}`,
+    ...(order.replaces ? [`Replaces order ${order.replaces}`] : []),
     '',
     `Name: ${order.name}`,
     `Mobile: ${order.phone}`,

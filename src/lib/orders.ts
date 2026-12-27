@@ -68,3 +68,8 @@ export async function saveOrder(order: Order): Promise<void> {
 export async function getOrder(id: string): Promise<Order | null> {
   return memory.find((o) => o.id === id) ?? stored().find((o) => o.id === id) ?? null
 }
+
+/** The newest order made in this tab. */
+export async function latestOrder(): Promise<Order | null> {
+  return memory[0] ?? stored()[0] ?? null
+}

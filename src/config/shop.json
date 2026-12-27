@@ -6,6 +6,8 @@
   "email": "piliplayph@gmail.com",
   "address": "N.S. Cabahug Street, Sudlon, Maguikay, Mandaue City 6014",
   "city": "Mandaue City",
+  "mapUrl": "https://www.google.com/maps/search/?api=1&query=N.S.+Cabahug+Street+Maguikay+Mandaue+City",
+  "giftBudget": 200,
   "facebookUrl": "https://www.facebook.com/profile.php?id=61596446412951",
   "instagramUrl": "https://www.instagram.com/piliplayph/",
   "messengerUrl": "https://m.me/61596446412951",
@@ -15,9 +17,17 @@
   "deliveryCutoffHour": 21,
   "claimWithinDays": 3,
   "payWithinMinutes": 30,
+  "samples": {
+    "note": "SAMPLE: made up for the MVP. Replace with the shop's real answers before launch. GCash above is a sample too.",
+    "deliveryAreas": "Mandaue, Cebu City and Lapu-Lapu",
+    "deliveryFee": "₱80 to ₱150",
+    "replyTime": "within an hour",
+    "damageDays": 3
+  },
   "payments": [
     { "id": "cash", "name": "Cash at pick-up", "online": false },
-    { "id": "maribank", "name": "MariBank", "online": true },
-    { "id": "bank", "name": "Bank transfer", "online": true }
+    { "id": "gcash", "name": "GCash", "online": true },
+    { "id": "maribank", "name": "MariBank transfer", "online": true },
+    { "id": "bank", "name": "Transfer from another bank", "online": true }
   ]
 }

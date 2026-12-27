@@ -1,9 +1,24 @@
 export type CategoryId = 'learning' | 'puzzles' | 'pretend' | 'making'
 export type Fulfilment = 'pickup' | 'delivery'
-export type PaymentId = 'cash' | 'maribank' | 'bank'
+export type PaymentId = 'cash' | 'gcash' | 'maribank' | 'bank'
 
 export interface Photo { src: string; alt: string }
-export interface Variant { id: string; name: string; detail?: string; photo: Photo }
+
+/** A cut-out toy from public/toys, placed inside a coloured tile with plain CSS values. */
+export interface Cut { src: string; at: Partial<Record<'left' | 'right' | 'top' | 'bottom' | 'width' | 'height', string>>; turn?: number; clip?: string }
+/** Either cut-out toys on a colour, or one photo that fills the tile. */
+export interface TileArt { bg: 'red' | 'yellow' | 'teal' | 'navy'; cuts: Cut[]; photo?: string; alt: string }
+
+export interface Variant {
+  id: string
+  name: string
+  detail?: string
+  /** Only when it differs from the toy's own price. */
+  price?: number
+  tile: TileArt
+  /** Small picture for choosing between them, from public/photos. */
+  pick: string
+}
 
 export interface Product {
   id: string
@@ -13,8 +28,15 @@ export interface Product {
   category: CategoryId
   blurb: string
   includes: string[]
+  /** What a gift buyer checks first after the age, shown on the card. */
+  facts?: string
   age?: string
   safety?: string
+  tile: TileArt
+  /** One card in the grid is a circle, like the logo's. */
+  round?: boolean
+  /** Art for the double-width tile, if this toy gets one. */
+  wide?: TileArt
   photos: Photo[]
   /** What the variants are called, e.g. "Design" or "Set". */
   variantLabel?: string
@@ -43,4 +65,6 @@ export interface Order extends Omit<OrderDraft, 'payment'> {
   payment: PaymentId
   lines: OrderLine[]
   subtotal: number
+  /** The order this one takes the place of, when the customer went back to change it. */
+  replaces?: string
 }

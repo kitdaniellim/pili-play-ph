@@ -1,26 +1,54 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { priceOf } from '../config/products'
+import shop from '../config/shop.json'
 import { useBasket } from '../lib/basket'
+import { flyToBasket } from '../lib/fly'
 import { messengerLink } from '../lib/message'
 import { peso } from '../lib/money'
 import { closeToy } from '../lib/router'
-import type { Photo, Product } from '../lib/types'
-import { AddOrStep, Pic } from './bits'
+import type { Product } from '../lib/types'
+import { AddOrStep, arrowKeys, photoUrl, Pic, Price, Tile, useJustAdded } from './bits'
 
 export function ToySheet({ toy }: { toy: Product }) {
   const { qtyOf, setQty } = useBasket()
   const dialog = useRef<HTMLDialogElement>(null)
-  const [variantId, setVariantId] = useState(toy.variants?.[0]?.id)
+  const slides = useRef<HTMLDivElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+  const [variantId, setVariantId] = useState(() => (toy.variants?.find((v) => qtyOf(toy.id, v.id) > 0) ?? toy.variants?.[0])?.id)
+  const [slide, setSlide] = useState(0)
   const variant = toy.variants?.find((v) => v.id === variantId)
-  const photos = toy.photos
-  // With designs to choose from, show the one that would be added.
-  const [photo, setPhoto] = useState<Photo>(variant?.photo ?? photos[0]!)
+  const art = variant?.tile ?? toy.tile
   const qty = qtyOf(toy.id, variant?.id)
+  const price = priceOf(toy, variant?.id)
+  const count = toy.photos.length + 1
+  const anyInBasket = toy.variants ? toy.variants.some((v) => qtyOf(toy.id, v.id) > 0) : qty > 0
+  // "Order now" waits a moment, so the second half of a double tap can't land on it.
+  const [added, justAdded] = useJustAdded()
 
   useLayoutEffect(() => {
     const d = dialog.current
     d?.showModal()
+    // Start on the toy's name, so a screen reader says what opened.
+    title.current?.focus({ preventScroll: true })
     return () => d?.close()
   }, [])
+
+  const [shared, setShared] = useState(false)
+  useEffect(() => { if (!shared) return; const t = setTimeout(() => setShared(false), 2000); return () => clearTimeout(t) }, [shared])
+  const share = async () => {
+    const link = { title: `${toy.name}, ${shop.name}`, url: location.href }
+    try {
+      if (navigator.share) await navigator.share(link)
+      else { await navigator.clipboard.writeText(link.url); setShared(true) }
+    } catch { /* closed the share sheet */ }
+  }
+
+  const show = (i: number) => slides.current?.scrollTo({ left: i * slides.current.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  const change = (q: number) => {
+    if (q > qty) flyToBasket(slides.current?.querySelector('.tile'))
+    if (qty === 0) justAdded()
+    setQty(toy.id, variant?.id, q)
+  }
 
   return (
     <dialog
@@ -30,53 +58,53 @@ export function ToySheet({ toy }: { toy: Product }) {
       onCancel={(e) => { e.preventDefault(); closeToy() }}
       onClick={(e) => { if (e.target === e.currentTarget) closeToy() }}
     >
-      <button type="button" className="close" onClick={closeToy}>Close</button>
+      <div className="sheet-top"><button type="button" className="close" onClick={closeToy}><span className="on-desk">Close</span><span className="on-phone">All toys</span></button></div>
       <div className="sheet-body">
         <div className="sheet-photos">
-          <div className="sheet-photo">
-            <Pic photo={photo} sizes="(min-width: 900px) 620px, 100vw" eager />
+          <div className="slides" ref={slides} tabIndex={count > 1 ? 0 : undefined} role={count > 1 ? 'region' : undefined} aria-label={count > 1 ? 'Photos' : undefined}
+            onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+            <Tile key={variant?.id} art={art} className={toy.variants ? 'swap' : ''} sizes="(min-width: 900px) 600px, 100vw" large named />
+            {toy.photos.map((p) => <figure key={p.src} className={toy.tile.bg}><Pic photo={p} sizes="(min-width: 900px) 600px, 100vw" /></figure>)}
           </div>
-          {!toy.variants && photos.length > 1 && (
-            <div className="thumbs">
-              {photos.map((p) => (
-                <button key={p.src} type="button" aria-label={p.alt} aria-pressed={p === photo} onClick={() => setPhoto(p)}>
-                  <Pic photo={{ src: p.src, alt: '' }} sizes="80px" />
-                </button>
+          {count > 1 && (
+            <div className="thumbs" onKeyDown={arrowKeys}>
+              <button type="button" aria-label={art.alt} aria-pressed={slide === 0} tabIndex={slide === 0 ? 0 : -1} onFocus={() => show(0)} onClick={() => show(0)}><Tile art={art} sizes="80px" /></button>
+              {toy.photos.map((p, i) => (
+                <button key={p.src} type="button" aria-label={p.alt} aria-pressed={slide === i + 1} tabIndex={slide === i + 1 ? 0 : -1} onFocus={() => show(i + 1)} onClick={() => show(i + 1)}><Pic photo={{ src: p.src, alt: '' }} sizes="80px" /></button>
               ))}
             </div>
           )}
+        </div>
+        <div className="sheet-text">
+          <h2 id="toy-name" tabIndex={-1} ref={title}>{toy.name}</h2>
+          <p className="price big">{price === null ? 'Ask for price' : <Price of={price} />}{toy.age && <span>Ages {toy.age}</span>}</p>
+          {toy.safety && <p className="safety">{toy.safety}</p>}
           {toy.variants && (
             <fieldset className="variants">
-              <legend>{toy.variantLabel}</legend>
-              <div className="variant-grid">
+              <legend>Choose a {toy.variantLabel?.toLowerCase()}</legend>
+              <div className={toy.variants.length > 4 ? 'variant-grid' : 'variant-grid few'}>
                 {toy.variants.map((v) => (
                   <label key={v.id}>
-                    <input type="radio" name="variant" checked={v.id === variantId} onChange={() => { setVariantId(v.id); setPhoto(v.photo) }} onClick={() => setPhoto(v.photo)} />
-                    <Pic photo={{ src: v.photo.src, alt: '' }} sizes="110px" />
-                    <span>{v.name}</span>
+                    <input type="radio" name="variant" checked={v.id === variantId} onChange={() => { setVariantId(v.id); show(0) }} />
+                    <img src={photoUrl(v.pick, 's')} alt="" loading="lazy" />
+                    <span>{v.name}{/^\d/.test(v.detail ?? '') && <small>{v.detail}</small>}{qtyOf(toy.id, v.id) > 0 && <small className="in">In basket</small>}</span>
                   </label>
                 ))}
               </div>
-              <p className="variant-detail" aria-live="polite">{variant?.detail}</p>
+              {!/^\d/.test(variant?.detail ?? '') && <p className="variant-detail" aria-live="polite">{variant?.detail}</p>}
             </fieldset>
           )}
-        </div>
-        <div className="sheet-text">
-          <h2 id="toy-name">{toy.name}</h2>
-          <p className="price big">{toy.price === null ? 'Ask for price' : peso(toy.price)}</p>
-          <p>{toy.blurb}</p>
-
+          <p className="blurb">{toy.blurb}</p>
           <h3>In the box</h3>
           <ul className="includes">{toy.includes.map((x) => <li key={x}>{x}</li>)}</ul>
-          {(toy.age || toy.safety) && <p className="age">{toy.age && <>Ages {toy.age}. </>}{toy.safety}</p>}
-
+          <p className="share"><button type="button" className="link" onClick={() => void share()}>{shared ? 'Link copied' : 'Share this toy'}</button></p>
           <div className="sheet-buy">
-            {toy.price === null ? (
-              <a className="button" href={messengerLink(`Hi! How much is the ${toy.name}?`)} target="_blank" rel="noreferrer">Ask on Messenger</a>
+            {price === null ? (
+              <a className="button" href={messengerLink(`Hi! What’s the price of ${toy.name}?`)} target="_blank" rel="noreferrer">Ask on Messenger</a>
             ) : (
               <>
-                <AddOrStep key={variant?.id} qty={qty} label={[toy.name, variant?.name].filter(Boolean).join(', ')} onChange={(q) => setQty(toy.id, variant?.id, q)}>Add to basket</AddOrStep>
-                {qty > 0 && <a className="button" href="#/order">Order form</a>}
+                <AddOrStep key={variant?.id} qty={qty} label={[toy.name, variant?.name].filter(Boolean).join(', ')} onChange={change}>Add to basket, {peso(price)}</AddOrStep>
+                {anyInBasket && !added && <a className={qty > 0 ? 'button' : 'link'} href="#/order">Order now</a>}
               </>
             )}
           </div>

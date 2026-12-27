@@ -71,6 +71,14 @@ describe('storage', () => {
     expect(await store.getOrder('PP-3')).not.toBeNull()
     expect(JSON.parse([...data.values()][0] ?? '[]')).toHaveLength(20)
   })
+  test('finds the newest order again after a reload', async () => {
+    const store = await fresh()
+    expect(await store.latestOrder()).toBeNull()
+    await store.saveOrder(order(1))
+    await store.saveOrder(order(2))
+    vi.resetModules()
+    expect((await (await fresh()).latestOrder())?.id).toBe('PP-2')
+  })
   test.each(['not json', '{"a":1}', 'null', '[null,5,{"id":"PP-1"}]'])('ignores junk %s', async (junk) => {
     vi.stubGlobal('sessionStorage', { ...working, getItem: () => junk })
     const store = await fresh()

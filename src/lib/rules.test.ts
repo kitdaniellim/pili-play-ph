@@ -54,6 +54,8 @@ describe('payments', () => {
   test('cash is for same-day pick-up', () => {
     expect(cash('pickup', '2026-12-27', at('10:00'))?.disabled).toBe(false)
     expect(cash('pickup', '', at('10:00'))?.disabled).toBe(false)
+    expect(cash('pickup', '', at('19:59'))?.disabled).toBe(false)
+    expect(cash('pickup', '', at('20:00'))?.disabled).toBe(true)
     expect(cash('pickup', '2026-12-28', at('10:00'))).toMatchObject({
       disabled: true, reason: 'Cash is for same-day pick-up only',
     })
@@ -62,7 +64,7 @@ describe('payments', () => {
   })
   test('online payments are always open', () => {
     expect(paymentOptions('delivery', '2026-12-28', at('22:00')).filter((o) => !o.disabled).map((o) => o.id))
-      .toEqual(['maribank', 'bank'])
+      .toEqual(['gcash', 'maribank', 'bank'])
   })
 })
 

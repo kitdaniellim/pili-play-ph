@@ -15,17 +15,17 @@ function parse(hash: string): Route {
   return { page: 'home', section: hash.startsWith('#/') ? undefined : hash.slice(1) || undefined }
 }
 
-let route = parse(location.hash)
+/** False while the page is being pre-built, where there is no address or history. */
+const live = typeof window !== 'undefined'
+
+let route: Route = live ? parse(location.hash) : { page: 'home' }
 const KEPT = 'pili.scroll'
-let index: number = history.state?.i ?? 0
-const reloaded = history.state?.i !== undefined
-if (history.state?.i === undefined) history.replaceState({ i: index }, '')
+let index: number = live ? (history.state?.i ?? 0) : 0
+const reloaded = live && history.state?.i !== undefined
 
 // Left alone, the browser jumps to #shop when a toy closes, so scroll positions are kept here instead.
-history.scrollRestoration = 'manual'
 const scrolls = new Map<number, number>()
 const jump = (top: number) => scrollTo({ top, behavior: 'instant' })
-addEventListener('pagehide', () => { try { sessionStorage.setItem(KEPT, `${index}:${scrollY}`) } catch { /* private mode */ } })
 
 /** Once, after the first render: back to where a reload left off, or to the section in the address. */
 export function startScroll() {
@@ -49,8 +49,12 @@ export function transition(update: () => void): Promise<void> {
   return t.finished.catch(() => {})
 }
 
-const cardPhoto = (r: Route) =>
-  r.page === 'toy' ? document.querySelector<HTMLElement>(`[data-card-photo="${CSS.escape(r.id)}"]`) : null
+/** The toy's card, if it is on screen. A photo flying in from somewhere unseen explains nothing. */
+function cardPhoto(r: Route) {
+  const card = r.page === 'toy' ? document.querySelector<HTMLElement>(`[data-card-photo="${CSS.escape(r.id)}"]`) : null
+  const box = card?.getBoundingClientRect()
+  return card && box && box.bottom > 80 && box.top < innerHeight ? card : null
+}
 
 function apply(next: Route, returning: boolean) {
   const from = route
@@ -62,7 +66,8 @@ function apply(next: Route, returning: boolean) {
   const closing = from.page === 'toy' && next.page === 'home'
   if (!opening && !closing) {
     flushSync(swap)
-    const before = returning ? scrolls.get(index) : undefined
+    // Only the shop is worth returning to mid-page. The order page may have changed length since.
+    const before = returning && next.page === 'home' ? scrolls.get(index) : undefined
     const section = next.page === 'home' && next.section ? document.getElementById(next.section) : null
     if (before !== undefined) jump(before)
     else if (section) section.scrollIntoView()
@@ -89,8 +94,13 @@ function sync() {
   const next = parse(location.hash)
   if (JSON.stringify(next) !== JSON.stringify(route)) apply(next, returning)
 }
-addEventListener('popstate', sync)
-addEventListener('hashchange', sync)
+if (live) {
+  if (!reloaded) history.replaceState({ i: index }, '')
+  history.scrollRestoration = 'manual'
+  // popstate alone covers links, Back and Forward. Listening to hashchange too would run every change twice.
+  addEventListener('popstate', sync)
+  addEventListener('pagehide', () => { try { sessionStorage.setItem(KEPT, `${index}:${scrollY}`) } catch { /* private mode */ } })
+}
 
 export function go(hash: string) {
   history.pushState(null, '', hash)
@@ -106,5 +116,7 @@ export function closeToy() {
   }
 }
 
+export const currentRoute = () => route
+
 export const useRoute = () =>
-  useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => route)
+  useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => route, () => route)

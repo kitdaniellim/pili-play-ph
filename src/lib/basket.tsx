@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { findProduct } from '../config/products'
-import type { BasketLine, OrderLine, Photo } from './types'
+import { findProduct, priceOf } from '../config/products'
+import type { BasketLine, OrderLine, TileArt } from './types'
 
 const KEY = 'pili.basket'
-const MAX = 20
+/** Most of one toy in one order. */
+export const MAX = 20
 
-export interface FullLine extends OrderLine { key: string; photo: Photo }
+export interface FullLine extends OrderLine { key: string; tile: TileArt }
 
 interface Basket {
   lines: FullLine[]
@@ -21,12 +22,12 @@ const same = (l: BasketLine, p: string, v?: string) => l.productId === p && l.va
 
 function resolve(l: BasketLine): FullLine | null {
   const p = findProduct(l.productId)
-  if (!p || p.price === null) return null
+  const price = p && priceOf(p, l.variantId)
+  if (!p || price === null || price === undefined) return null
   const v = p.variants?.find((x) => x.id === l.variantId)
   if (p.variants && !v) return null
-  const photo = v?.photo ?? p.photos[0]
-  if (!photo || !Number.isInteger(l.qty) || l.qty < 1) return null
-  return { key: `${p.id}/${v?.id ?? ''}`, productId: p.id, variantId: v?.id, name: p.name, variant: v?.name, qty: Math.min(l.qty, MAX), price: p.price, photo }
+  if (!Number.isInteger(l.qty) || l.qty < 1) return null
+  return { key: `${p.id}/${v?.id ?? ''}`, productId: p.id, variantId: v?.id, name: p.name, variant: v?.name, qty: Math.min(l.qty, MAX), price, tile: v?.tile ?? p.tile }
 }
 
 function load(): BasketLine[] {
@@ -37,6 +38,8 @@ function load(): BasketLine[] {
     return []
   }
 }
+
+export const savedCount = () => load().length
 
 export function BasketProvider({ children }: { children: ReactNode }) {
   const [raw, setRaw] = useState(load)

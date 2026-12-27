@@ -2,15 +2,17 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import shop from '../config/shop.json'
 import { useBasket } from '../lib/basket'
 import { messengerLink, orderMessage } from '../lib/message'
-import { peso } from '../lib/money'
 import { createOrder, saveOrder } from '../lib/orders'
+import { useLatestOrder } from '../lib/latest'
+import { afterPress } from '../lib/press'
 import { go } from '../lib/router'
-import { dayOptions, fieldError, normalisePhone, paymentOptions, validate } from '../lib/rules'
+import { clock, dayLabel, dayOptions, fieldError, normalisePhone, paymentOptions, validate } from '../lib/rules'
 import type { OrderDraft } from '../lib/types'
 import { BasketLines } from './BasketLines'
-import { PageTitle } from './bits'
+import { PageTitle, Price } from './bits'
 
 const DRAFT = 'pili.draft'
+const REPLACES = 'pili.replaces'
 const blank: OrderDraft = { name: '', phone: '', fulfilment: 'pickup', day: '', address: '', payment: '', note: '' }
 
 function loadDraft(): OrderDraft {
@@ -31,14 +33,12 @@ function loadDraft(): OrderDraft {
 export function saveDraft(draft: OrderDraft) {
   try { sessionStorage.setItem(DRAFT, JSON.stringify(draft)) } catch { /* private mode */ }
 }
-
-/** Runs after the current press ends, so an error line can't push the button away from under a finger. */
-let pressing = false
-addEventListener('pointerdown', () => { pressing = true }, true)
-for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { pressing = false }, true)
-function afterPress(run: () => void) {
-  if (pressing) addEventListener('pointerup', () => setTimeout(run), { once: true })
-  else setTimeout(run)
+/** Remembers which order is being changed, so the shop doesn't pack both. */
+export function setReplaces(id: string | null) {
+  try { if (id) sessionStorage.setItem(REPLACES, id); else sessionStorage.removeItem(REPLACES) } catch { /* private mode */ }
+}
+function getReplaces() {
+  try { return sessionStorage.getItem(REPLACES) ?? undefined } catch { return undefined }
 }
 
 type Errors = Partial<Record<keyof OrderDraft, string>>
@@ -48,15 +48,17 @@ export function OrderPage() {
   const [draft, setDraft] = useState(loadDraft)
   const [errors, setErrors] = useState<Errors>({})
   const [now, setNow] = useState(() => new Date())
+  const [replaces, setReplacing] = useState(getReplaces)
   const form = useRef<HTMLFormElement>(null)
   const latest = useRef(draft)
   latest.current = draft
 
-  useEffect(() => { document.title = `Order form: ${shop.name}`; return () => { document.title = `${shop.name}: learning toys and puzzles in ${shop.city}` } }, [])
+  useEffect(() => { document.title = `Order form: ${shop.name}`; return () => { document.title = `${shop.name}: wooden toys and puzzles in ${shop.city}` } }, [])
   // Keeps "Today" honest when the page is still open at closing time.
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t) }, [])
   useEffect(() => saveDraft(draft), [draft])
 
+  const last = useLatestOrder(lines.length === 0)
   const days = dayOptions(draft.fulfilment, now)
   const payments = paymentOptions(draft.fulfilment, draft.day, now)
 
@@ -84,27 +86,38 @@ export function OrderPage() {
     setNow(at)
     const found = validate(draft, at)
     setErrors(found)
-    const first = Object.keys(found)[0]
-    if (first) {
-      const el = form.current?.querySelector<HTMLElement>(`[name="${first}"]:not(:disabled)`)
+    if (Object.keys(found).length) {
+      // The first problem in the order people see them
+      const el = [...(form.current?.elements ?? [])].find((x): x is HTMLInputElement => x instanceof HTMLElement && (x.getAttribute('name') ?? '') in found && !x.matches(':disabled'))
       el?.focus({ preventScroll: true })
       el?.closest('.field')?.scrollIntoView({ block: 'center' })
       return
     }
-    const order = createOrder(draft, lines.map(({ productId, variantId, name, variant, qty, price }) => ({ productId, variantId, name, variant, qty, price })), at)
+    const order = { ...createOrder(draft, lines.map(({ productId, variantId, name, variant, qty, price }) => ({ productId, variantId, name, variant, qty, price })), at), replaces }
     const text = orderMessage(order)
     // Copy and open inside the tap itself, or browsers block both.
     navigator.clipboard?.writeText(text).catch(() => {})
     window.open(messengerLink(text), '_blank', 'noopener')
+    setReplaces(null)
     void saveOrder(order).then(() => { replace([]); go(`#/order/${order.id}`) })
   }
 
   if (lines.length === 0)
     return (
-      <main className="order empty-order">
-        <PageTitle key="empty">Order form</PageTitle>
-        <p>Your basket is empty. Add a toy and the form will fill in the rest.</p>
-        <a className="button" href="#shop">Shop toys</a>
+      <main className="order empty-order" id="main">
+        {last ? (
+          <>
+            <PageTitle key={last.id}>Your order is ready</PageTitle>
+            <p>If you haven’t yet, press send in Messenger so we get order {last.id}.</p>
+            <p className="sent-actions"><a className="button" href={`#/order/${last.id}`}>See my order</a><a className="link" href="#shop">Shop toys</a></p>
+          </>
+        ) : (
+          <>
+            <PageTitle key="empty">Order form</PageTitle>
+            <p>Your basket is empty. Add a toy first.</p>
+            <a className="button" href="#shop">Shop toys</a>
+          </>
+        )}
       </main>
     )
 
@@ -118,12 +131,23 @@ export function OrderPage() {
   const error = (field: keyof OrderDraft) => errors[field] && <p className="error" id={`${field}-error`}>{errors[field]}</p>
 
   return (
-    <main className="order">
+    <main className="order" id="main">
       <PageTitle key="form">Order form</PageTitle>
+      {replaces && <p className="changing">You’re changing order {replaces}. <button type="button" className="link" onClick={() => { setReplaces(null); setReplacing(undefined) }}>Make a new order instead</button></p>}
       <section className="order-summary" aria-label="Your toys">
         <BasketLines />
-        <p className="total"><span>Items</span><b>{peso(total)}</b></p>
-        {draft.fulfilment === 'delivery' && <p className="total fee"><span>Delivery fee</span><span>Quoted in chat</span></p>}
+        <p className="total"><span>Toys</span><b><Price of={total} /></b></p>
+        {draft.fulfilment === 'delivery' && <p className="total fee"><span>Delivery fee</span><span>About {shop.samples.deliveryFee}</span></p>}
+        <dl aria-hidden="true">
+          {[
+            ['Name', draft.name.trim()],
+            ['Mobile', normalisePhone(draft.phone)],
+            [draft.fulfilment === 'delivery' ? 'Deliver on' : 'Pick up', draft.day && dayLabel(draft.day)],
+            ['Address', draft.fulfilment === 'delivery' && draft.address.trim()],
+            ['Payment', payments.find((p) => p.id === draft.payment)?.name],
+            ['Note', draft.note.trim()],
+          ].map(([term, value]) => value && <div key={String(term)}><dt>{term}</dt><dd>{value}</dd></div>)}
+        </dl>
       </section>
 
       <form ref={form} onSubmit={send} noValidate>
@@ -142,13 +166,15 @@ export function OrderPage() {
         <fieldset className="field">
           <legend>Pick-up or delivery</legend>
           <div className="choices two">
-            {([['pickup', 'Pick up', shop.city], ['delivery', 'Delivery', 'Fee paid by you']] as const).map(([id, name, detail]) => (
+            {([['pickup', 'Pick up', shop.city], ['delivery', 'Delivery', `About ${shop.samples.deliveryFee}`]] as const).map(([id, name, detail]) => (
               <label key={id} className="choice">
                 <input type="radio" name="fulfilment" checked={draft.fulfilment === id} onChange={() => set({ fulfilment: id })} />
                 <span>{name}<small>{detail}</small></span>
               </label>
             ))}
           </div>
+          {draft.fulfilment === 'pickup' && <p className="hint">{shop.address}, until {clock(shop.pickupCutoffHour)}. <a href={shop.mapUrl} target="_blank" rel="noreferrer">Map</a></p>}
+          {draft.fulfilment === 'delivery' && <p className="hint">We deliver in {shop.samples.deliveryAreas}. We confirm the exact fee before you pay.</p>}
         </fieldset>
 
         {draft.fulfilment === 'delivery' && (
@@ -193,7 +219,8 @@ export function OrderPage() {
 
         <div className="send">
           <button type="submit" className="button">Send order on Messenger</button>
-          <p>This copies your order and opens our chat. No cancellations, returns or exchanges for a change of mind.</p>
+          <p>Messenger opens with your order typed in. Press send there, and we’ll check stock and reply {shop.samples.replyTime} with your total{draft.fulfilment === 'delivery' && ', delivery fee included'}. {draft.payment === 'cash' ? 'Bring your cash after that.' : `${draft.payment ? 'You' : 'If you pay online, you'} then have ${shop.payWithinMinutes} minutes to pay.`}</p>
+          <p className="fine">You’ll be chatting with <a href={shop.facebookUrl} target="_blank" rel="noreferrer">our Facebook page</a>. If a toy arrives broken or incomplete, we replace or refund it. No returns for a change of mind.</p>
         </div>
       </form>
     </main>
