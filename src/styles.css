@@ -237,6 +237,8 @@ button { cursor: pointer; touch-action: manipulation; }
 .another span { display: grid; transition: rotate 0.5s var(--out); }
 @media (hover: hover) { .another:hover { background: rgb(255 255 255 / 0.14); } }
 .another:active { scale: 0.92; }
+/* Reached with Tab: filled, not ringed */
+.xylo .another:focus-visible { outline: none; background: var(--yellow); color: var(--navy); }
 .finished .another { background: var(--yellow); color: var(--navy); animation: nudge 0.5s 0.75s ease-in-out; }
 @keyframes nudge { 30% { scale: 1.18; } 60% { scale: 0.95; } }
 /* Always two rows, so a longer song doesn't push the bars down */

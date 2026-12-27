@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { findProduct } from '../config/products'
 import { songs } from '../config/songs'
 import { strike, unlock } from '../lib/chime'
@@ -10,6 +10,8 @@ import { Icon } from './icons'
 const BARS = ['#d8242f', '#f2761b', '#f6c500', '#7cc142', '#1f9bd8', '#2b4a9b', '#6a3d9a', '#e8628f']
 /** Dark numbers on the light bars, light on the dark ones. */
 const INK = ['#fff', '#001d47', '#001d47', '#001d47', '#001d47', '#fff', '#fff', '#001d47']
+/** A click leaves a button focused, and the next number key would then put a ring round it. The mouse doesn't need the focus; Tab still gives it. */
+const keepFocus = (e: MouseEvent) => e.preventDefault()
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function Xylophone() {
@@ -99,7 +101,7 @@ export function Xylophone() {
         <p>It’s one of the toys in the 8-in-1 set. {set?.price != null && <a className="link" href={`#/toy/${set.id}`}>See the set, <Price of={set.price} /></a>}</p>
         <div className={finished ? 'song finished' : 'song'}>
           <div className="song-name">
-            <button type="button" className="another" onClick={another} aria-label="Another song"><span style={{ rotate: `${turns * 360}deg` }}><Icon name="next" /></span></button>
+            <button type="button" className="another" onMouseDown={keepFocus} onClick={another} aria-label="Another song"><span style={{ rotate: `${turns * 360}deg` }}><Icon name="next" /></span></button>
             <h3 aria-live="polite">{song.name}<span className="sr">: {notes.join(' ')}</span></h3>
           </div>
           <p className="notes" key={song.id} aria-hidden="true">
@@ -114,6 +116,7 @@ export function Xylophone() {
           ref={row}
           role="group"
           aria-label="Xylophone"
+          onMouseDown={keepFocus}
           onPointerDown={(e) => {
             const hit = (e.target as HTMLElement).closest<HTMLElement>('[data-bar]')
             if (!hit) return
