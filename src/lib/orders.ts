@@ -1,4 +1,5 @@
 // Swap this file for a Supabase version later: keep saveOrder and getOrder as they are.
+// Orders hold names and addresses, and github.io storage is shared between projects, so they last only as long as the tab.
 import shop from '../config/shop.json'
 import { normalisePhone, shopNow, validate } from './rules'
 import type { Order, OrderDraft, OrderLine, PaymentId } from './types'
@@ -46,7 +47,7 @@ function isOrder(value: unknown): value is Order {
 
 function stored(): Order[] {
   try {
-    const data: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
+    const data: unknown = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '[]')
     return Array.isArray(data) ? data.filter(isOrder) : []
   } catch {
     return []
@@ -58,7 +59,7 @@ export async function saveOrder(order: Order): Promise<void> {
   others.delete(order.id)
   memory = [order, ...others.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, KEEP)
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(memory))
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(memory))
   } catch {
     // Storage is full or blocked: the in-memory copy still serves this visit.
   }

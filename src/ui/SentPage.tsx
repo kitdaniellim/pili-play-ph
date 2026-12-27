@@ -20,7 +20,7 @@ export function SentPage({ id }: { id: string }) {
     return (
       <main className="order empty-order">
         <h1>Order not found</h1>
-        <p>Orders are kept on the phone or computer that made them. Message the shop with your order number and they can look it up.</p>
+        <p>An order page only opens in the tab that made it. If you already sent the order, message the shop with its number.</p>
         <a className="button" href="#shop">Shop toys</a>
       </main>
     )

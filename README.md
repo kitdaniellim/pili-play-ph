@@ -22,6 +22,6 @@ Pushing to `main` tests, builds and publishes to GitHub Pages.
 - `src/config/shop.json`: contact details, cut-off hours, payment methods
 - `src/config/products.ts`: toys, prices, designs, photos
 - `src/lib/rules.ts`: ordering rules (tested)
-- `src/lib/orders.ts`: saves orders in the customer's browser for now. Replace the bodies of `saveOrder` and `getOrder` to use Supabase
+- `src/lib/orders.ts`: keeps orders in the customer's browser tab for now. Replace the bodies of `saveOrder` and `getOrder` to use Supabase
 
 Product names, prices and photos come from the shop's Facebook and Instagram posts. The acrylic markers and building blocks have no posted price, so they show "Ask for price".

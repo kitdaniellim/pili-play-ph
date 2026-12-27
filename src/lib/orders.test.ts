@@ -54,7 +54,7 @@ describe('storage', () => {
   beforeEach(() => {
     data.clear()
     vi.resetModules()
-    vi.stubGlobal('localStorage', working)
+    vi.stubGlobal('sessionStorage', working)
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -72,7 +72,7 @@ describe('storage', () => {
     expect(JSON.parse([...data.values()][0] ?? '[]')).toHaveLength(20)
   })
   test.each(['not json', '{"a":1}', 'null', '[null,5,{"id":"PP-1"}]'])('ignores junk %s', async (junk) => {
-    vi.stubGlobal('localStorage', { ...working, getItem: () => junk })
+    vi.stubGlobal('sessionStorage', { ...working, getItem: () => junk })
     const store = await fresh()
     expect(await store.getOrder('PP-1')).toBeNull()
     await store.saveOrder(order(2))
@@ -84,7 +84,7 @@ describe('storage', () => {
     }
     for (const broken of [{ getItem: fail, setItem: fail }, undefined]) {
       vi.resetModules()
-      vi.stubGlobal('localStorage', broken)
+      vi.stubGlobal('sessionStorage', broken)
       const store = await fresh()
       expect(await store.getOrder('PP-1')).toBeNull()
       await store.saveOrder(order(1))
