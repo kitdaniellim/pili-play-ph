@@ -1,13 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { priceOf } from '../config/products'
-import shop from '../config/shop.json'
 import { useBasket } from '../lib/basket'
 import { flyToBasket } from '../lib/fly'
 import { messengerLink } from '../lib/message'
-import { peso } from '../lib/money'
 import { closeToy } from '../lib/router'
 import type { Product } from '../lib/types'
 import { AddOrStep, arrowKeys, photoUrl, Pic, Price, Tile, useJustAdded } from './bits'
+import { Share } from './Share'
 
 export function ToySheet({ toy }: { toy: Product }) {
   const { qtyOf, setQty } = useBasket()
@@ -33,16 +32,6 @@ export function ToySheet({ toy }: { toy: Product }) {
     return () => d?.close()
   }, [])
 
-  const [shared, setShared] = useState(false)
-  useEffect(() => { if (!shared) return; const t = setTimeout(() => setShared(false), 2000); return () => clearTimeout(t) }, [shared])
-  const share = async () => {
-    const link = { title: `${toy.name}, ${shop.name}`, url: location.href }
-    try {
-      if (navigator.share) await navigator.share(link)
-      else { await navigator.clipboard.writeText(link.url); setShared(true) }
-    } catch { /* closed the share sheet */ }
-  }
-
   const show = (i: number) => slides.current?.scrollTo({ left: i * slides.current.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   const change = (q: number) => {
     if (q > qty) flyToBasket(slides.current?.querySelector('.tile'))
@@ -60,7 +49,7 @@ export function ToySheet({ toy }: { toy: Product }) {
     >
       <div className="sheet-top"><button type="button" className="close" onClick={closeToy}><span className="on-desk">Close</span><span className="on-phone">All toys</span></button></div>
       <div className="sheet-body">
-        <div className="sheet-photos">
+        <div className={(toy.variants?.length ?? 0) > 4 ? 'sheet-photos roomy' : 'sheet-photos'}>
           <div className="slides" ref={slides} tabIndex={count > 1 ? 0 : undefined} role={count > 1 ? 'region' : undefined} aria-label={count > 1 ? 'Photos' : undefined}
             onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
             <Tile key={variant?.id} art={art} className={toy.variants ? 'swap' : ''} sizes="(min-width: 900px) 600px, 100vw" large named />
@@ -97,13 +86,13 @@ export function ToySheet({ toy }: { toy: Product }) {
           <p className="blurb">{toy.blurb}</p>
           <h3>In the box</h3>
           <ul className="includes">{toy.includes.map((x) => <li key={x}>{x}</li>)}</ul>
-          <p className="share"><button type="button" className="link" onClick={() => void share()}>{shared ? 'Link copied' : 'Share this toy'}</button></p>
+          <Share toy={toy} />
           <div className="sheet-buy">
             {price === null ? (
               <a className="button" href={messengerLink(`Hi! What’s the price of ${toy.name}?`)} target="_blank" rel="noreferrer">Ask on Messenger</a>
             ) : (
               <>
-                <AddOrStep key={variant?.id} qty={qty} label={[toy.name, variant?.name].filter(Boolean).join(', ')} onChange={change}>Add to basket, {peso(price)}</AddOrStep>
+                <AddOrStep key={variant?.id} qty={qty} label={[toy.name, variant?.name].filter(Boolean).join(', ')} price={price} onChange={change}>Add to basket</AddOrStep>
                 {anyInBasket && !added && <a className={qty > 0 ? 'button' : 'link'} href="#/order">Order now</a>}
               </>
             )}

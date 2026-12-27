@@ -122,7 +122,7 @@ export const products: Product[] = [
     category: 'puzzles',
     facts: '7 designs, 24 to 60 pieces',
     blurb: 'Comes in a box with its own rope handle. Parents have been known to take over.',
-    includes: ['One puzzle in the design you choose', 'Carrying box'],
+    includes: ['One puzzle', 'Carrying box'],
     age: '3 and up',
     safety: SMALL_PARTS,
     tile: held('jig-sea', 'Under the Sea puzzle box held up'),

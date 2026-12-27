@@ -2,6 +2,8 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEv
 import { MAX } from '../lib/basket'
 import { peso } from '../lib/money'
 import type { Photo, TileArt } from '../lib/types'
+import { AddIcon } from './Basket'
+import { Icon } from './icons'
 
 export const photoUrl = (name: string, size: 's' | 'l') => `./photos/${name}-${size}.webp`
 
@@ -72,7 +74,7 @@ export function useJustAdded(): [boolean, () => void] {
 }
 
 /** Add button that says so, then turns into a stepper. Keyboard focus follows the swap instead of dropping to the page. */
-export function AddOrStep({ qty, label, onChange, children }: { qty: number; label: string; onChange: (qty: number) => void; children: ReactNode }) {
+export function AddOrStep({ qty, label, price, onChange, children }: { qty: number; label: string; price?: number; onChange: (qty: number) => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const pressed = useRef(false)
   const [added, justAdded] = useJustAdded()
@@ -92,8 +94,8 @@ export function AddOrStep({ qty, label, onChange, children }: { qty: number; lab
   return (
     <div className="add" ref={box}>
       {button ? (
-        <button type="button" className={added ? 'button added' : 'button'} onClick={() => change(1)}>
-          {added ? <><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 8.5 15 16 6" pathLength="1" /></svg>Added</> : children}
+        <button type="button" className={added ? 'button toy-button added' : 'button toy-button'} onClick={() => change(1)}>
+          {added ? <><Icon name="tick" />Added</> : <><AddIcon /><span>{children}</span>{price !== undefined && <span className="button-price"><Price of={price} /></span>}</>}
         </button>
       ) : (
         <Stepper qty={qty} label={label} onChange={change} />

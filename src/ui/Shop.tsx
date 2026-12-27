@@ -1,20 +1,15 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { categories, pricesVary, products } from '../config/products'
-import shop from '../config/shop.json'
+import { useLayoutEffect, useRef } from 'react'
+import { pricesVary, products } from '../config/products'
 import { useBasket } from '../lib/basket'
+import { filters, fits, setFilter, useFilter, type Filter } from '../lib/filter'
 import { flyToBasket } from '../lib/fly'
 import { messengerLink } from '../lib/message'
-import { peso } from '../lib/money'
 import { transition } from '../lib/router'
-import type { CategoryId, Product } from '../lib/types'
+import type { Product } from '../lib/types'
 import { AddOrStep, Price, Tile } from './bits'
 
-type Filter = CategoryId | 'all' | 'budget'
-const tabs: { id: Filter; name: string }[] = [{ id: 'all', name: 'All' }, { id: 'budget', name: `Under ${peso(shop.giftBudget)}` }, ...categories]
-const fits = (p: Product, f: Filter) => f === 'all' || (f === 'budget' ? p.price !== null && p.price < shop.giftBudget : p.category === f)
-
 export function Shop() {
-  const [filter, setFilter] = useState<Filter>('all')
+  const filter = useFilter()
   const bar = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLUListElement>(null)
   const shown = products.filter((p) => fits(p, filter))
@@ -54,7 +49,7 @@ export function Shop() {
         <div className="tabs-wrap">
           <div className="tabs" ref={bar} role="group" aria-label="Filter toys">
             <span className="pill" aria-hidden="true" />
-            {tabs.map((t) => (
+            {filters.map((t) => (
               <button key={t.id} type="button" aria-pressed={filter === t.id} onClick={(e) => { choose(t.id); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }) }}>
                 {t.name}
               </button>
@@ -87,9 +82,9 @@ function Card({ toy, wide }: { toy: Product; wide: boolean }) {
         <p className="facts">{toy.facts}</p>
         <p className="price">{toy.price === null ? 'Ask for price' : <>{pricesVary(toy) && 'From '}<Price of={toy.price} /></>}{toy.age && <span>Ages {toy.age.replace(' and up', '+')}</span>}</p>
         {toy.price === null ? (
-          <a className="button small quiet" href={messengerLink(`Hi! What’s the price of ${toy.name}?`)} target="_blank" rel="noreferrer">Ask<span className="sr"> about {toy.name}, opens Messenger</span></a>
+          <a className="button small toy-button plain" href={messengerLink(`Hi! What’s the price of ${toy.name}?`)} target="_blank" rel="noreferrer">Ask<span className="sr"> about {toy.name}, opens Messenger</span></a>
         ) : toy.variants ? (
-          <a className="button small quiet" href={`#/toy/${toy.id}`}>Choose {toy.variantLabel?.toLowerCase()}<span className="sr"> of {toy.name}</span></a>
+          <a className="button small toy-button plain" href={`#/toy/${toy.id}`}>Choose {toy.variantLabel?.toLowerCase()}<span className="sr"> of {toy.name}</span></a>
         ) : (
           <AddOrStep qty={qtyOf(toy.id)} label={toy.name} onChange={change}>Add<span className="sr"> {toy.name} to basket</span></AddOrStep>
         )}

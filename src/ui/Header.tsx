@@ -1,4 +1,5 @@
 import { useBasket } from '../lib/basket'
+import { Basket } from './Basket'
 
 export function Header({ onBasket }: { onBasket: () => void }) {
   const { count } = useBasket()
@@ -13,8 +14,8 @@ export function Header({ onBasket }: { onBasket: () => void }) {
         <a href="#how-to-order">How to order</a>
         <a href="#contact">Contact</a>
       </nav>
-      <button type="button" className="basket-button" data-basket onClick={onBasket} aria-label={count > 0 ? `Basket, ${count} ${count === 1 ? 'toy' : 'toys'}` : undefined}>
-        Basket
+      <button type="button" className="basket-button" data-basket onClick={onBasket} aria-label={count > 0 ? `Basket, ${count} ${count === 1 ? 'toy' : 'toys'}` : 'Basket'}>
+        <Basket blocks={count} />
         {count > 0 && <span key={count} className="count">{count}</span>}
       </button>
     </header>

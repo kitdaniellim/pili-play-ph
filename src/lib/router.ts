@@ -25,6 +25,9 @@ const reloaded = live && history.state?.i !== undefined
 
 // Left alone, the browser jumps to #shop when a toy closes, so scroll positions are kept here instead.
 const scrolls = new Map<number, number>()
+/** What to put back, and where the page was, when someone returns to a place they left through a link that changed the shop. */
+const undo = new Map<number, { top: number; run: () => void }>()
+export const undoOnReturn = (run: () => void) => void undo.set(index, { top: scrollY, run })
 const jump = (top: number) => scrollTo({ top, behavior: 'instant' })
 
 /** Once, after the first render: back to where a reload left off, or to the section in the address. */
@@ -88,9 +91,14 @@ function apply(next: Route, returning: boolean) {
 function sync() {
   const i: number | undefined = history.state?.i
   const returning = i !== undefined && i !== index
-  if (i !== index) scrolls.set(index, scrollY)
+  if (i !== index) scrolls.set(index, undo.get(index)?.top ?? scrollY)
   if (i === undefined) history.replaceState({ i: ++index }, '')
   else index = i
+  if (returning) {
+    const u = undo.get(index)
+    undo.delete(index)
+    if (u) flushSync(u.run)
+  }
   const next = parse(location.hash)
   if (JSON.stringify(next) !== JSON.stringify(route)) apply(next, returning)
 }
